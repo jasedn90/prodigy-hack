@@ -34,6 +34,20 @@
 ## How To Use:
 
 - Simply open the file that sounds more interesting, click the "Raw" button, then copy the code and paste it into the chrome console when you're on prodigy.
+- If a hack cannot run (the game is not loaded yet, the answer you typed is not a number, the Prodigy API rejects the change, ...) it tells you what went wrong instead of doing nothing.
+
+## For Developers:
+
+The files in `Battle/` and `Player/` are built output. The readable sources live in `src/`, with the shared game lookups, prompt validation, API calls and error reporting in `src/lib/prodigy.js`.
+
+```sh
+npm install
+npm run build           # rebuild Battle/ and Player/ from src/
+npm run build -- --plain  # same, without obfuscation (useful while debugging)
+npm test
+```
+
+Edit the script in `src/`, run `npm run build`, and commit both the source and the rebuilt file.
 
 <h3 align="left">Made With JavaScript:</h3>
 <p align="left"> <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/javascript/javascript-original.svg" alt="javascript" width="40" height="40"/> </a> </p>
