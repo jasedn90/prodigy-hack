@@ -35,6 +35,10 @@
 
 - Simply open the file that sounds more interesting, click the "Raw" button, then copy the code and paste it into the chrome console when you're on prodigy.
 
+> **Security warning:** anything you paste into the console of a logged-in site can read
+> your Prodigy session token (`JWT_TOKEN`) and send it anywhere. Read the code first, and
+> see [SECURITY.md](SECURITY.md) before running any of these scripts.
+
 <h3 align="left">Made With JavaScript:</h3>
 <p align="left"> <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/javascript/javascript-original.svg" alt="javascript" width="40" height="40"/> </a> </p>
 
