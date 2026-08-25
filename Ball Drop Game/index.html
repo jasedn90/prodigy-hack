@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lucky Ball Drop</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial, sans-serif; }
+  body { background:#0d0d1a; color:#fff; overflow-x:hidden; }
+  h1 { text-align:center; padding:10px; background:linear-gradient(90deg,#ff00cc,#3333ff,#00ffcc); -webkit-background-clip:text; background-clip:text; color:transparent; font-size:2.2em; }
+  #topbar { display:flex; justify-content:center; gap:24px; flex-wrap:wrap; padding:8px; background:#141428; border-bottom:2px solid #333; font-size:1.1em; }
+  .stat { background:#1e1e3a; padding:6px 14px; border-radius:10px; border:1px solid #444; }
+  .stat b { color:#ffd700; }
+  #main { display:flex; justify-content:center; gap:16px; flex-wrap:wrap; padding:14px; align-items:flex-start; }
+  #gameCol { display:flex; flex-direction:column; align-items:center; }
+  canvas { background:#10102a; border:3px solid #3a3a6a; border-radius:12px; }
+  #controls { margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  button { background:linear-gradient(180deg,#5a2be0,#3a1ba0); color:#fff; border:none; padding:10px 18px; border-radius:10px; font-size:1em; cursor:pointer; transition:transform .1s; }
+  button:hover { transform:scale(1.06); }
+  button:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+  .panel { background:#161630; border:1px solid #3a3a6a; border-radius:12px; padding:14px; width:300px; max-height:640px; overflow-y:auto; }
+  .panel h2 { color:#00ffcc; margin-bottom:8px; font-size:1.2em; }
+  .upg { background:#1e1e40; margin:6px 0; padding:8px; border-radius:8px; }
+  .upg button { width:100%; margin-top:4px; padding:6px; font-size:.9em; }
+  .upg .lvl { color:#ffd700; }
+  #log { font-size:.85em; max-height:130px; overflow-y:auto; background:#0a0a18; padding:6px; border-radius:8px; margin-top:8px; }
+  #log div { padding:1px 0; border-bottom:1px dotted #222; }
+  .win-big { color:#ffd700; font-weight:bold; }
+  .win-jackpot { color:#ff00cc; font-weight:bold; }
+  /* Modal */
+  .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:50; justify-content:center; align-items:center; }
+  .modal.show { display:flex; }
+  .modal-inner { background:#181835; border:2px solid #5a2be0; border-radius:14px; padding:20px; width:min(680px,94vw); max-height:88vh; overflow-y:auto; }
+  input[type=text], input[type=password], input[type=number] { background:#0d0d22; border:1px solid #444; color:#fff; padding:8px; border-radius:8px; width:100%; margin:6px 0; font-size:1em; }
+  #adminOut { background:#000; color:#0f0; font-family:monospace; font-size:.85em; padding:8px; border-radius:8px; height:180px; overflow-y:auto; white-space:pre-wrap; margin-top:8px; }
+  #cmdList { font-size:.8em; columns:2; margin-top:8px; color:#aaa; }
+  .toast { position:fixed; top:70px; left:50%; transform:translateX(-50%); background:#5a2be0; padding:12px 24px; border-radius:12px; font-size:1.3em; z-index:99; box-shadow:0 0 30px #5a2be0; animation:pop .3s; }
+  @keyframes pop { from { transform:translateX(-50%) scale(.5); } to { transform:translateX(-50%) scale(1); } }
+  /* Mini game */
+  #miniCanvas { background:#0a2a0a; border:3px solid #2a6a2a; border-radius:12px; }
+  .tabbtns { display:flex; gap:6px; margin-bottom:10px; }
+  .tabbtns button.active { background:linear-gradient(180deg,#00cc88,#008855); }
+  .prestige { background:linear-gradient(180deg,#ffd700,#cc8800); color:#000; font-weight:bold; }
+</style>
+</head>
+<body>
+<h1>🎰 LUCKY BALL DROP 🎰</h1>
+<div id="topbar">
+  <div class="stat">💰 Money: <b id="money">0</b></div>
+  <div class="stat">🍀 Luck: <b id="luckStat">1.0x</b></div>
+  <div class="stat">🎾 Ball Cost: <b id="ballCostStat">10</b></div>
+  <div class="stat">⭐ Prestige: <b id="prestigeStat">0</b></div>
+  <div class="stat">📈 Total Won: <b id="totalWon">0</b></div>
+</div>
+
+<div id="main">
+  <!-- Upgrades -->
+  <div class="panel">
+    <h2>⬆️ Upgrades</h2>
+    <div id="upgrades"></div>
+    <button class="prestige" id="prestigeBtn" style="width:100%;margin-top:10px;">⭐ PRESTIGE (req 1,000,000)</button>
+  </div>
+
+  <!-- Game -->
+  <div id="gameCol">
+    <canvas id="game" width="520" height="620"></canvas>
+    <div id="controls">
+      <button id="dropBtn">🎾 Drop Ball (10)</button>
+      <button id="drop10Btn">🎾x10 Drop 10</button>
+      <button id="autoBtn">🤖 Auto: OFF</button>
+      <button id="miniBtn">🕹️ Mini-Game</button>
+      <button id="adminBtn">🔐 Admin</button>
+      <button id="saveBtn">💾 Save</button>
+      <button id="resetBtn">🗑️ Reset</button>
+    </div>
+    <div id="log" style="width:520px;"></div>
+  </div>
+
+  <!-- Info -->
+  <div class="panel">
+    <h2>📊 Multipliers</h2>
+    <div id="oddsInfo" style="font-size:.9em;line-height:1.7;"></div>
+    <h2 style="margin-top:12px;">🏆 Stats</h2>
+    <div id="statsInfo" style="font-size:.9em;line-height:1.7;"></div>
+    <h2 style="margin-top:12px;">❓ How to Play</h2>
+    <div style="font-size:.85em;color:#aaa;line-height:1.5;">
+      Drop balls into the pegboard! Balls bounce down into buckets worth 0.1x, 0.5x, 1x, 2x, 5x, 10x, 25x or the legendary <b style="color:#ff00cc">100x JACKPOT</b>.<br><br>
+      Buy luck upgrades to weight balls toward the middle (where the good buckets are)!<br><br>
+      Broke? Play the Mini-Game to earn money back. Prestige at 1M for permanent multipliers!
+    </div>
+  </div>
+</div>
+
+<!-- Mini game modal -->
+<div class="modal" id="miniModal">
+  <div class="modal-inner" style="text-align:center;">
+    <h2 style="color:#00ffcc;">🕹️ Coin Catcher Mini-Game</h2>
+    <p style="color:#aaa;margin:6px 0;">Move the basket with your mouse / arrow keys. Catch coins 🪙 (+money), avoid bombs 💣 (-points). 30 seconds. Free to play — earn money even when broke!</p>
+    <canvas id="miniCanvas" width="500" height="400"></canvas>
+    <div style="margin-top:10px;">
+      <button id="miniStart">▶️ Start (Free)</button>
+      <button id="miniClose">❌ Close</button>
+    </div>
+    <div id="miniScore" style="margin-top:8px;font-size:1.2em;"></div>
+  </div>
+</div>
+
+<!-- Admin modal -->
+<div class="modal" id="adminModal">
+  <div class="modal-inner">
+    <h2 style="color:#ff5555;">🔐 Admin Console</h2>
+    <div id="adminLogin">
+      <p style="color:#aaa;">Enter admin password:</p>
+      <input type="password" id="adminPass" placeholder="password...">
+      <button id="adminLoginBtn">Login</button>
+      <button class="adminCloseBtn">Close</button>
+      <p id="adminErr" style="color:#f55;"></p>
+    </div>
+    <div id="adminPanel" style="display:none;">
+      <p style="color:#0f0;">✅ Logged in as ADMIN. Type <b>help</b> for all 100 commands.</p>
+      <input type="text" id="adminCmd" placeholder="Type a command... (e.g. money 99999)">
+      <button id="adminRunBtn">Run</button>
+      <button class="adminCloseBtn">Close</button>
+      <div id="adminOut"></div>
+      <div id="cmdList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ============================= STATE =============================
+const S = {
+  money: 100, totalWon: 0, totalDropped: 0, jackpots: 0, prestige: 0,
+  auto: false, admin: false, godMode: false, rainbow: false, gravityMult: 1,
+  ballSizeMult: 1, freeDrops: 0, luckLocked: false,
+  upgrades: { luck:0, cheapBalls:0, multiBoost:0, magnet:0, goldenChance:0, autoSpeed:0, jackpotBoost:0, insurance:0 }
+};
+
+const UPGRADE_DEFS = {
+  luck:        { name:"🍀 More Luck",       desc:"Balls drift toward center buckets", base:50,   growth:1.6, max:50 },
+  cheapBalls:  { name:"💸 Cheaper Balls",    desc:"-5% ball cost per level",           base:80,   growth:1.7, max:15 },
+  multiBoost:  { name:"✨ Multiplier Boost", desc:"+5% to all winnings per level",     base:120,  growth:1.8, max:40 },
+  magnet:      { name:"🧲 Bucket Magnet",    desc:"Pulls balls to better buckets late",base:300,  growth:1.9, max:20 },
+  goldenChance:{ name:"🌟 Golden Balls",     desc:"+2%/lvl chance ball is golden (x3 win)", base:500, growth:2.0, max:25 },
+  autoSpeed:   { name:"⚡ Auto Speed",       desc:"Auto-dropper drops faster",         base:250,  growth:1.75, max:20 },
+  jackpotBoost:{ name:"💎 Jackpot Boost",    desc:"100x bucket slightly wider",        base:1000, growth:2.2, max:10 },
+  insurance:   { name:"🛡️ Insurance",        desc:"+3%/lvl chance to refund a 0.1x loss", base:400, growth:1.85, max:20 }
+};
+
+const BUCKET_VALUES = [0.1, 0.5, 1, 2, 10, 25, 100, 25, 10, 2, 1, 0.5, 0.1];
+
+// ============================= HELPERS =============================
+const $ = id => document.getElementById(id);
+const fmt = n => {
+  if (n >= 1e12) return (n/1e12).toFixed(2)+"T";
+  if (n >= 1e9) return (n/1e9).toFixed(2)+"B";
+  if (n >= 1e6) return (n/1e6).toFixed(2)+"M";
+  if (n >= 1e3) return (n/1e3).toFixed(2)+"K";
+  return Math.floor(n*100)/100 + "";
+};
+function toast(msg, ms=1800) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), ms);
+}
+function log(msg, cls="") {
+  const d = document.createElement("div");
+  d.innerHTML = msg; if (cls) d.className = cls;
+  const l = $("log"); l.prepend(d);
+  while (l.children.length > 60) l.lastChild.remove();
+}
+
+function ballCost() {
+  return Math.max(1, Math.round(10 * Math.pow(0.95, S.upgrades.cheapBalls)));
+}
+function luckFactor() {
+  return 1 + S.upgrades.luck * 0.12 + S.prestige * 0.25;
+}
+function winMult() {
+  return (1 + S.upgrades.multiBoost * 0.05) * (1 + S.prestige * 0.5);
+}
+
+// ============================= PHYSICS BOARD =============================
+const cv = $("game"), ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const PEG_ROWS = 11, PEG_R = 5, BALL_R = 8;
+const pegs = [];
+const bucketTop = H - 70;
+(function buildPegs(){
+  const startY = 90, gapY = (bucketTop - startY - 30) / (PEG_ROWS-1);
+  for (let r = 0; r < PEG_ROWS; r++) {
+    const cols = 12;
+    const gapX = W / cols;
+    for (let c = 0; c <= cols; c++) {
+      const off = (r % 2) ? gapX/2 : 0;
+      const x = c*gapX + off;
+      if (x > 10 && x < W-10) pegs.push({ x, y: startY + r*gapY });
+    }
+  }
+})();
+
+const balls = [];
+const particles = [];
+
+function bucketWidths() {
+  // jackpotBoost widens center (100x) bucket a bit
+  const n = BUCKET_VALUES.length;
+  const w = new Array(n).fill(1);
+  const boost = S.upgrades.jackpotBoost * 0.06;
+  w[Math.floor(n/2)] = 1 + boost;
+  const total = w.reduce((a,b)=>a+b,0);
+  return w.map(x => x/total*W);
+}
+
+function spawnBall(golden=null) {
+  const isGolden = golden ?? (Math.random() < S.upgrades.goldenChance*0.02);
+  // luck: bias spawn toward center
+  const lf = luckFactor();
+  let x;
+  if (S.luckLocked) { x = W/2; }
+  else {
+    const spread = W*0.45 / Math.sqrt(lf);
+    x = W/2 + (Math.random()*2-1) * spread;
+  }
+  balls.push({
+    x, y: 30, vx:(Math.random()-0.5)*1.5, vy:0,
+    r: BALL_R * S.ballSizeMult, golden:isGolden, done:false,
+    hue: Math.random()*360
+  });
+}
+
+function drop(count=1) {
+  const cost = ballCost();
+  for (let i = 0; i < count; i++) {
+    if (S.freeDrops > 0) { S.freeDrops--; }
+    else if (S.money < cost && !S.godMode) {
+      if (i === 0) { toast("💸 Not enough money! Try the Mini-Game!"); return; }
+      break;
+    } else if (!S.godMode) { S.money -= cost; }
+    S.totalDropped++;
+    spawnBall();
+  }
+  render();
+}
+
+function physicsStep() {
+  const g = 0.22 * S.gravityMult;
+  const widths = bucketWidths();
+  for (const b of balls) {
+    if (b.done) continue;
+    b.vy += g;
+    // magnet: gently pull toward center in lower half
+    if (S.upgrades.magnet > 0 && b.y > H*0.55) {
+      b.vx += (W/2 - b.x) * 0.0004 * S.upgrades.magnet;
+    }
+    b.x += b.vx; b.y += b.vy;
+    // walls
+    if (b.x < b.r) { b.x = b.r; b.vx *= -0.7; }
+    if (b.x > W-b.r) { b.x = W-b.r; b.vx *= -0.7; }
+    // pegs
+    for (const p of pegs) {
+      const dx = b.x-p.x, dy = b.y-p.y, dist = Math.hypot(dx,dy), min = b.r+PEG_R;
+      if (dist < min && dist > 0) {
+        const nx = dx/dist, ny = dy/dist;
+        b.x = p.x + nx*min; b.y = p.y + ny*min;
+        const dot = b.vx*nx + b.vy*ny;
+        b.vx -= 1.5*dot*nx; b.vy -= 1.5*dot*ny;
+        b.vx += (Math.random()-0.5)*0.8;
+        b.vx *= 0.85; b.vy *= 0.85;
+      }
+    }
+    // landed in bucket
+    if (b.y > bucketTop) {
+      b.done = true;
+      let acc = 0, idx = widths.length-1;
+      for (let i = 0; i < widths.length; i++) { acc += widths[i]; if (b.x < acc) { idx = i; break; } }
+      settle(b, idx);
+    }
+  }
+  // cleanup
+  for (let i = balls.length-1; i >= 0; i--) if (balls[i].done && balls[i].fade <= 0) balls.splice(i,1);
+  for (const b of balls) if (b.done) b.fade = (b.fade ?? 30) - 1;
+  for (let i = particles.length-1; i >= 0; i--) {
+    const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.1; p.life--;
+    if (p.life <= 0) particles.splice(i,1);
+  }
+}
+
+function settle(b, idx) {
+  const mult = BUCKET_VALUES[idx];
+  const cost = ballCost();
+  let win = cost * mult * winMult();
+  if (b.golden) win *= 3;
+  // insurance refund on 0.1
+  if (mult === 0.1 && Math.random() < S.upgrades.insurance*0.03) {
+    win = cost;
+    log(`🛡️ Insurance saved you! Refunded ${fmt(cost)}`);
+  }
+  S.money += win; S.totalWon += win;
+  if (mult >= 100) {
+    S.jackpots++;
+    toast(`💎💎 JACKPOT!! 100x = +${fmt(win)} 💎💎`, 3000);
+    log(`💎 <b>JACKPOT 100x!</b> +${fmt(win)}${b.golden?" (GOLDEN x3!)":""}`, "win-jackpot");
+    burst(b.x, bucketTop, 60, "#ff00cc");
+  } else if (mult >= 10) {
+    log(`🌟 Big win ${mult}x! +${fmt(win)}${b.golden?" (GOLDEN x3!)":""}`, "win-big");
+    burst(b.x, bucketTop, 25, "#ffd700");
+  } else {
+    log(`Ball landed in ${mult}x → +${fmt(win)}${b.golden?" (GOLDEN x3!)":""}`);
+  }
+  render();
+}
+
+function burst(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    particles.push({ x, y, vx:(Math.random()-0.5)*6, vy:-Math.random()*6, life:40+Math.random()*30, color });
+  }
+}
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+  // pegs
+  ctx.fillStyle = "#6a6aaa";
+  for (const p of pegs) { ctx.beginPath(); ctx.arc(p.x,p.y,PEG_R,0,7); ctx.fill(); }
+  // buckets
+  const widths = bucketWidths();
+  let x = 0;
+  for (let i = 0; i < BUCKET_VALUES.length; i++) {
+    const v = BUCKET_VALUES[i], w = widths[i];
+    ctx.fillStyle = v>=100 ? "#ff00cc" : v>=10 ? "#ffd700" : v>=2 ? "#00cc88" : v>=1 ? "#4488ff" : "#553344";
+    ctx.globalAlpha = 0.35; ctx.fillRect(x, bucketTop, w, H-bucketTop); ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#222"; ctx.strokeRect(x, bucketTop, w, H-bucketTop);
+    ctx.fillStyle = "#fff"; ctx.font = (v>=100?"bold 13px":"11px")+" Arial"; ctx.textAlign = "center";
+    ctx.fillText(v+"x", x+w/2, bucketTop + 30);
+    x += w;
+  }
+  // balls
+  for (const b of balls) {
+    ctx.globalAlpha = b.done ? Math.max(0,(b.fade??30)/30) : 1;
+    if (S.rainbow) { b.hue = (b.hue+4)%360; ctx.fillStyle = `hsl(${b.hue},100%,60%)`; }
+    else ctx.fillStyle = b.golden ? "#ffd700" : "#ff5577";
+    ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill();
+    if (b.golden) { ctx.strokeStyle="#fff"; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1; }
+    ctx.globalAlpha = 1;
+  }
+  // particles
+  for (const p of particles) {
+    ctx.globalAlpha = p.life/60; ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 4, 4); ctx.globalAlpha = 1;
+  }
+}
+
+// ============================= UPGRADES UI =============================
+function upgCost(key) {
+  const d = UPGRADE_DEFS[key];
+  return Math.round(d.base * Math.pow(d.growth, S.upgrades[key]));
+}
+function renderUpgrades() {
+  const c = $("upgrades"); c.innerHTML = "";
+  for (const key in UPGRADE_DEFS) {
+    const d = UPGRADE_DEFS[key], lvl = S.upgrades[key], cost = upgCost(key), maxed = lvl >= d.max;
+    const div = document.createElement("div"); div.className = "upg";
+    div.innerHTML = `<b>${d.name}</b> <span class="lvl">Lv.${lvl}/${d.max}</span><br>
+      <span style="font-size:.8em;color:#aaa;">${d.desc}</span>
+      <button ${maxed || (S.money<cost && !S.godMode) ? "disabled":""} data-k="${key}">
+        ${maxed ? "MAXED" : "Buy — "+fmt(cost)}</button>`;
+    c.appendChild(div);
+  }
+  c.querySelectorAll("button").forEach(b => b.onclick = () => {
+    const k = b.dataset.k, cost = upgCost(k);
+    if (S.upgrades[k] >= UPGRADE_DEFS[k].max) return;
+    if (S.money < cost && !S.godMode) return;
+    if (!S.godMode) S.money -= cost;
+    S.upgrades[k]++;
+    toast(`⬆️ ${UPGRADE_DEFS[k].name} → Lv.${S.upgrades[k]}`);
+    render();
+  });
+}
+
+function render() {
+  $("money").textContent = fmt(S.money);
+  $("luckStat").textContent = luckFactor().toFixed(2)+"x";
+  $("ballCostStat").textContent = S.freeDrops>0 ? `FREE (${S.freeDrops})` : fmt(ballCost());
+  $("prestigeStat").textContent = S.prestige;
+  $("totalWon").textContent = fmt(S.totalWon);
+  $("dropBtn").textContent = `🎾 Drop Ball (${S.freeDrops>0?"FREE":fmt(ballCost())})`;
+  $("statsInfo").innerHTML = `Balls dropped: <b>${S.totalDropped}</b><br>Jackpots hit: <b>${S.jackpots}</b><br>Win multiplier: <b>${winMult().toFixed(2)}x</b><br>Golden chance: <b>${(S.upgrades.goldenChance*2)}%</b>`;
+  $("oddsInfo").innerHTML = BUCKET_VALUES.slice(0, Math.ceil(BUCKET_VALUES.length/2)+0)
+    .filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b)
+    .map(v => `<b style="color:${v>=100?'#ff00cc':v>=10?'#ffd700':'#fff'}">${v}x</b> — pays ${fmt(ballCost()*v*winMult())}`).join("<br>");
+  renderUpgrades();
+}
+
+// ============================= PRESTIGE =============================
+$("prestigeBtn").onclick = () => {
+  if (S.money < 1_000_000) { toast("Need 1,000,000 money to prestige!"); return; }
+  if (!confirm("Prestige? You lose money & upgrades but gain +0.25 luck and +50% winnings PERMANENTLY.")) return;
+  S.prestige++;
+  S.money = 100; 
+  for (const k in S.upgrades) S.upgrades[k] = 0;
+  toast(`⭐ PRESTIGE ${S.prestige}! Permanent boost gained!`, 3000);
+  render();
+};
+
+// ============================= AUTO DROPPER =============================
+let autoTimer = null;
+function setAuto(on) {
+  S.auto = on;
+  $("autoBtn").textContent = "🤖 Auto: " + (on?"ON":"OFF");
+  clearInterval(autoTimer);
+  if (on) {
+    const delay = Math.max(150, 1200 - S.upgrades.autoSpeed*50);
+    autoTimer = setInterval(()=>{ if (S.money >= ballCost() || S.godMode || S.freeDrops>0) drop(1); }, delay);
+  }
+}
+$("autoBtn").onclick = () => setAuto(!S.auto);
+
+// ============================= MINI GAME =============================
+const mcv = $("miniCanvas"), mctx = mcv.getContext("2d");
+let mini = null;
+$("miniBtn").onclick = () => { $("miniModal").classList.add("show"); drawMiniIdle(); };
+$("miniClose").onclick = () => { $("miniModal").classList.remove("show"); mini = null; };
+function drawMiniIdle() {
+  mctx.clearRect(0,0,500,400);
+  mctx.fillStyle = "#0f0"; mctx.font = "20px Arial"; mctx.textAlign = "center";
+  mctx.fillText("Press Start to play!", 250, 200);
+}
+$("miniStart").onclick = () => {
+  mini = { basket:220, items:[], score:0, time:30*60, over:false };
+  $("miniScore").textContent = "";
+};
+mcv.addEventListener("mousemove", e => {
+  if (!mini || mini.over) return;
+  const r = mcv.getBoundingClientRect();
+  mini.basket = Math.max(0, Math.min(440, (e.clientX-r.left) * (500/r.width) - 30));
+});
+document.addEventListener("keydown", e => {
+  if (mini && !mini.over) {
+    if (e.key === "ArrowLeft") mini.basket = Math.max(0, mini.basket-25);
+    if (e.key === "ArrowRight") mini.basket = Math.min(440, mini.basket+25);
+  }
+});
+function miniStep() {
+  if (!mini || mini.over) return;
+  mini.time--;
+  if (Math.random() < 0.06) mini.items.push({ x:Math.random()*470, y:-10, bomb:Math.random()<0.22, v:2+Math.random()*2.5 });
+  for (let i = mini.items.length-1; i >= 0; i--) {
+    const it = mini.items[i]; it.y += it.v;
+    if (it.y > 355 && it.y < 385 && it.x > mini.basket-15 && it.x < mini.basket+70) {
+      mini.score += it.bomb ? -15 : 10;
+      mini.items.splice(i,1);
+    } else if (it.y > 400) mini.items.splice(i,1);
+  }
+  if (mini.time <= 0) {
+    mini.over = true;
+    const payout = Math.max(0, mini.score) * (2 + S.prestige);
+    S.money += payout;
+    $("miniScore").innerHTML = `🏁 Score: <b>${mini.score}</b> → Earned <b style="color:#ffd700">${fmt(payout)}</b> money!`;
+    toast(`🕹️ Mini-game: +${fmt(payout)} money!`);
+    render();
+  }
+  // draw
+  mctx.clearRect(0,0,500,400);
+  mctx.fillStyle = "#ffd700"; mctx.font = "16px Arial"; mctx.textAlign = "left";
+  mctx.fillText("Score: "+mini.score, 10, 22);
+  mctx.fillText("Time: "+Math.ceil(mini.time/60), 420, 22);
+  mctx.font = "24px Arial";
+  for (const it of mini.items) mctx.fillText(it.bomb?"💣":"🪙", it.x, it.y);
+  mctx.fillText("🧺", mini.basket+15, 385);
+}
+
+// ============================= ADMIN (100 COMMANDS) =============================
+const ADMIN_PASSWORD = "jaydencatss";
+$("adminBtn").onclick = () => {
+  $("adminModal").classList.add("show");
+  if (S.admin) { $("adminLogin").style.display="none"; $("adminPanel").style.display="block"; }
+};
+document.querySelectorAll(".adminCloseBtn").forEach(b => b.onclick = () => $("adminModal").classList.remove("show"));
+$("adminLoginBtn").onclick = tryLogin;
+$("adminPass").addEventListener("keydown", e => { if (e.key==="Enter") tryLogin(); });
+function tryLogin() {
+  if ($("adminPass").value === ADMIN_PASSWORD) {
+    S.admin = true;
+    $("adminLogin").style.display="none"; $("adminPanel").style.display="block";
+    aOut("Welcome, ADMIN. 100 commands loaded. Type 'help'.");
+    renderCmdList();
+  } else { $("adminErr").textContent = "❌ Wrong password!"; }
+}
+function aOut(msg) {
+  const o = $("adminOut");
+  o.textContent += "> " + msg + "\n";
+  o.scrollTop = o.scrollHeight;
+}
+
+// command registry — 100 commands
+const CMDS = {};
+function cmd(name, desc, fn) { CMDS[name] = { desc, fn }; }
+
+cmd("help", "list all commands", () => "Commands ("+Object.keys(CMDS).length+"): " + Object.keys(CMDS).join(", "));
+cmd("money", "money <n> — set money", a => { S.money = Number(a[0])||0; return "Money set to "+fmt(S.money); });
+cmd("addmoney", "addmoney <n>", a => { S.money += Number(a[0])||0; return "Added. Money: "+fmt(S.money); });
+cmd("submoney", "submoney <n>", a => { S.money -= Number(a[0])||0; return "Money: "+fmt(S.money); });
+cmd("doublemoney", "double your money", () => { S.money *= 2; return "Money: "+fmt(S.money); });
+cmd("halfmoney", "halve your money", () => { S.money /= 2; return "Money: "+fmt(S.money); });
+cmd("millionaire", "set money to 1M", () => { S.money = 1e6; return "You're a millionaire!"; });
+cmd("billionaire", "set money to 1B", () => { S.money = 1e9; return "You're a billionaire!"; });
+cmd("trillionaire", "set money to 1T", () => { S.money = 1e12; return "You're a trillionaire!"; });
+cmd("broke", "set money to 0", () => { S.money = 0; return "You're broke lol"; });
+cmd("god", "toggle god mode (everything free)", () => { S.godMode = !S.godMode; return "God mode: "+S.godMode; });
+cmd("luck", "luck <lvl> — set luck upgrade level", a => { S.upgrades.luck = Math.min(50, Number(a[0])||0); return "Luck level: "+S.upgrades.luck; });
+cmd("maxluck", "max out luck", () => { S.upgrades.luck = 50; return "Luck MAXED"; });
+cmd("maxall", "max ALL upgrades", () => { for (const k in UPGRADE_DEFS) S.upgrades[k] = UPGRADE_DEFS[k].max; return "ALL upgrades maxed!"; });
+cmd("resetupgrades", "reset all upgrades to 0", () => { for (const k in S.upgrades) S.upgrades[k]=0; return "Upgrades reset"; });
+cmd("prestige", "prestige <n> — set prestige", a => { S.prestige = Number(a[0])||0; return "Prestige: "+S.prestige; });
+cmd("freedrops", "freedrops <n> — grant free drops", a => { S.freeDrops += Number(a[0])||10; return "Free drops: "+S.freeDrops; });
+cmd("drop", "drop <n> — drop n balls instantly", a => { drop(Number(a[0])||1); return "Dropped."; });
+cmd("rain", "make it rain — drop 50 balls free", () => { for(let i=0;i<50;i++){S.totalDropped++;spawnBall();} return "☔ BALL RAIN!"; });
+cmd("golden", "drop a guaranteed golden ball", () => { S.totalDropped++; spawnBall(true); return "🌟 Golden ball dropped"; });
+cmd("goldenrain", "drop 25 golden balls", () => { for(let i=0;i<25;i++){S.totalDropped++;spawnBall(true);} return "🌟 GOLDEN RAIN!"; });
+cmd("jackpot", "force-pay a jackpot", () => { const w = ballCost()*100*winMult(); S.money += w; S.jackpots++; S.totalWon += w; toast("💎 ADMIN JACKPOT!"); return "+"+fmt(w); });
+cmd("clearballs", "remove all balls from board", () => { balls.length = 0; return "Board cleared"; });
+cmd("gravity", "gravity <mult> — change gravity", a => { S.gravityMult = Number(a[0])||1; return "Gravity x"+S.gravityMult; });
+cmd("moon", "low gravity mode", () => { S.gravityMult = 0.3; return "🌙 Moon gravity!"; });
+cmd("heavy", "heavy gravity mode", () => { S.gravityMult = 3; return "Heavy gravity!"; });
+cmd("normalgravity", "reset gravity", () => { S.gravityMult = 1; return "Gravity normal"; });
+cmd("bigballs", "balls 2x size", () => { S.ballSizeMult = 2; return "Big balls!"; });
+cmd("smallballs", "balls half size", () => { S.ballSizeMult = 0.5; return "Small balls!"; });
+cmd("normalballs", "reset ball size", () => { S.ballSizeMult = 1; return "Normal balls"; });
+cmd("rainbow", "toggle rainbow balls", () => { S.rainbow = !S.rainbow; return "Rainbow: "+S.rainbow; });
+cmd("centerdrop", "toggle: all balls drop dead center", () => { S.luckLocked = !S.luckLocked; return "Center drop: "+S.luckLocked; });
+cmd("auto", "toggle auto dropper", () => { setAuto(!S.auto); return "Auto: "+S.auto; });
+cmd("autospeed", "autospeed <lvl>", a => { S.upgrades.autoSpeed = Math.min(20,Number(a[0])||0); setAuto(S.auto); return "Auto speed lvl "+S.upgrades.autoSpeed; });
+cmd("save", "save game", () => { saveGame(); return "Saved"; });
+cmd("load", "load game", () => { loadGame(); return "Loaded"; });
+cmd("wipe", "wipe save + reset", () => { resetting = true; clearInterval(autosaveTimer); localStorage.removeItem("luckyBallDrop"); location.reload(); return ""; });
+cmd("stats", "show all stats", () => JSON.stringify({money:S.money,totalWon:S.totalWon,dropped:S.totalDropped,jackpots:S.jackpots,prestige:S.prestige}, null, 1));
+cmd("setwon", "setwon <n> — set total won stat", a => { S.totalWon = Number(a[0])||0; return "OK"; });
+cmd("setdropped", "setdropped <n>", a => { S.totalDropped = Number(a[0])||0; return "OK"; });
+cmd("setjackpots", "setjackpots <n>", a => { S.jackpots = Number(a[0])||0; return "OK"; });
+cmd("cheapballs", "cheapballs <lvl>", a => { S.upgrades.cheapBalls = Math.min(15,Number(a[0])||0); return "Ball cost: "+fmt(ballCost()); });
+cmd("freeballs", "ball cost becomes 1", () => { S.upgrades.cheapBalls = 15; return "Ball cost: "+fmt(ballCost()); });
+cmd("multi", "multi <lvl> — set multiBoost", a => { S.upgrades.multiBoost = Math.min(40,Number(a[0])||0); return "Multi lvl "+S.upgrades.multiBoost; });
+cmd("magnet", "magnet <lvl>", a => { S.upgrades.magnet = Math.min(20,Number(a[0])||0); return "Magnet lvl "+S.upgrades.magnet; });
+cmd("goldchance", "goldchance <lvl>", a => { S.upgrades.goldenChance = Math.min(25,Number(a[0])||0); return "Golden chance "+(S.upgrades.goldenChance*2)+"%"; });
+cmd("jboost", "jboost <lvl> — jackpot bucket width", a => { S.upgrades.jackpotBoost = Math.min(10,Number(a[0])||0); return "Jackpot boost lvl "+S.upgrades.jackpotBoost; });
+cmd("insure", "insure <lvl>", a => { S.upgrades.insurance = Math.min(20,Number(a[0])||0); return "Insurance lvl "+S.upgrades.insurance; });
+cmd("minigame", "open the mini-game", () => { $("adminModal").classList.remove("show"); $("miniModal").classList.add("show"); drawMiniIdle(); return "Opened"; });
+cmd("minireward", "minireward <n> — instant mini-game payout", a => { const n = Number(a[0])||100; S.money += n; return "+"+fmt(n)+" from mini-game (admin)"; });
+cmd("toast", "toast <msg> — show a popup", a => { toast(a.join(" ")||"Hello!"); return "Toasted"; });
+cmd("log", "log <msg> — write to game log", a => { log("[ADMIN] "+a.join(" ")); return "Logged"; });
+cmd("clearlog", "clear the game log", () => { $("log").innerHTML=""; return "Log cleared"; });
+cmd("time", "show current time", () => new Date().toString());
+cmd("version", "game version", () => "Lucky Ball Drop v1.0 — admin build");
+cmd("whoami", "who are you", () => "ADMIN (jayden) 👑");
+cmd("coinflip", "flip a coin", () => Math.random()<0.5 ? "🪙 HEADS" : "🪙 TAILS");
+cmd("dice", "roll a dice", () => "🎲 " + (1+Math.floor(Math.random()*6)));
+cmd("rng", "rng <max> — random number", a => "🎲 " + (1+Math.floor(Math.random()*(Number(a[0])||100))));
+cmd("8ball", "ask the magic 8 ball", () => ["It is certain","Ask again later","Very doubtful","Yes definitely","No way","Signs point to yes","Outlook not so good"][Math.floor(Math.random()*7)]);
+cmd("luckcheck", "show current luck factor", () => "Luck factor: "+luckFactor().toFixed(2)+"x");
+cmd("odds", "explain bucket odds", () => "Center = 100x jackpot. Higher luck & magnet = more center hits.");
+cmd("buckets", "list bucket values", () => BUCKET_VALUES.join("x, ")+"x");
+cmd("ballcount", "balls currently on board", () => balls.length + " balls active");
+cmd("pegcount", "number of pegs", () => pegs.length + " pegs");
+cmd("party", "confetti explosion", () => { for(let i=0;i<8;i++) burst(Math.random()*W, Math.random()*H/2, 30, ["#ff0","#f0f","#0ff","#0f0"][i%4]); return "🎉 PARTY!"; });
+cmd("fireworks", "even bigger confetti", () => { for(let i=0;i<20;i++) burst(Math.random()*W, Math.random()*H, 40, ["#ff0","#f0f","#0ff","#f00","#0f0"][i%5]); return "🎆 BOOM!"; });
+cmd("motivate", "get motivated", () => ["You got this! 💪","Jackpot incoming!! 💎","Keep dropping!","Luck is on your side 🍀"][Math.floor(Math.random()*4)]);
+cmd("joke", "tell a joke", () => ["Why did the ball go to school? To get a little bounce-ation!","I told my ball a secret... it let it drop.","What's a ball's favorite music? Drop music! 🎵"][Math.floor(Math.random()*3)]);
+cmd("secret", "???", () => { S.money += 12345; return "🤫 You found the secret! +12,345 money"; });
+cmd("konami", "the classic", () => { S.freeDrops += 30; return "⬆️⬆️⬇️⬇️⬅️➡️⬅️➡️🅱️🅰️ +30 free drops!"; });
+cmd("cat", "summon a cat", () => "🐱 meow (jaydencats approved)");
+cmd("dog", "summon a dog", () => "🐶 woof");
+cmd("nyan", "nyan mode = rainbow + moon gravity", () => { S.rainbow = true; S.gravityMult = 0.3; return "🌈 NYAN MODE"; });
+cmd("matrix", "green admin console", () => { $("adminOut").style.color = "#0f0"; return "Wake up, Neo..."; });
+cmd("redconsole", "red admin console", () => { $("adminOut").style.color = "#f44"; return "Console red"; });
+cmd("bluconsole", "blue admin console", () => { $("adminOut").style.color = "#4af"; return "Console blue"; });
+cmd("clear", "clear admin console", () => { $("adminOut").textContent = ""; return "Console cleared"; });
+cmd("echo", "echo <msg>", a => a.join(" ") || "(nothing)");
+cmd("calc", "calc <a> <op> <b> — math", a => { const x=Number(a[0]),op=a[1],y=Number(a[2]); const r = op==="+"?x+y:op==="-"?x-y:op==="*"?x*y:op==="/"?x/y:NaN; return isNaN(r)?"usage: calc 2 + 2":"= "+r; });
+cmd("countballs", "alias of ballcount", () => CMDS.ballcount.fn([]));
+cmd("richest", "how rich are you", () => S.money >= 1e12 ? "Beyond rich 🤯" : S.money >= 1e9 ? "Mega rich 💎" : S.money >= 1e6 ? "Rich 💰" : "Keep grinding 😅");
+cmd("giveluckplus", "+1 luck level", () => { S.upgrades.luck = Math.min(50, S.upgrades.luck+1); return "Luck lvl "+S.upgrades.luck; });
+cmd("givemultiplus", "+1 multi level", () => { S.upgrades.multiBoost = Math.min(40, S.upgrades.multiBoost+1); return "Multi lvl "+S.upgrades.multiBoost; });
+cmd("lock", "lock admin (logout)", () => { S.admin = false; $("adminLogin").style.display="block"; $("adminPanel").style.display="none"; $("adminPass").value=""; return "Logged out"; });
+cmd("password", "reveal the admin password hint", () => "hint: jayden + cats + s 🐱");
+cmd("speed", "speed <n> — game speed (physics steps per frame)", a => { physSteps = Math.max(1, Math.min(10, Number(a[0])||1)); return "Speed x"+physSteps; });
+cmd("turbo", "5x game speed", () => { physSteps = 5; return "⚡ TURBO"; });
+cmd("slowmo", "slow motion", () => { S.gravityMult = 0.15; physSteps = 1; return "🐌 Slow-mo"; });
+cmd("normal", "reset speed/gravity/size/rainbow", () => { physSteps=1; S.gravityMult=1; S.ballSizeMult=1; S.rainbow=false; S.luckLocked=false; return "All normal"; });
+cmd("shower", "drop 100 balls free", () => { for(let i=0;i<100;i++){S.totalDropped++;spawnBall();} return "🚿 100 BALL SHOWER!"; });
+cmd("snipe", "drop 1 center golden ball", () => { const old=S.luckLocked; S.luckLocked=true; spawnBall(true); S.luckLocked=old; S.totalDropped++; return "🎯 Sniped"; });
+cmd("bank", "show money with full digits", () => "Exact money: " + S.money.toLocaleString());
+cmd("tax", "pay 10% tax (why would you)", () => { const t=S.money*0.1; S.money-=t; return "Paid "+fmt(t)+" tax 😢"; });
+cmd("interest", "gain 10% interest", () => { const t=S.money*0.1; S.money+=t; return "+"+fmt(t)+" interest 🤑"; });
+cmd("lucky7", "+777,777 money", () => { S.money += 777777; return "🍀 +777,777!"; });
+cmd("unlucky", "-13 money", () => { S.money -= 13; return "🕳️ -13 (spooky)"; });
+cmd("allin", "drop your whole balance in balls", () => { const n = Math.floor(S.money/ballCost()); drop(Math.min(n, 200)); return "ALL IN! ("+Math.min(n,200)+" balls)"; });
+cmd("flex", "announce your wealth", () => { toast("💰 "+fmt(S.money)+" 💰", 3000); return "Flexed."; });
+cmd("hidelog", "hide the log panel", () => { $("log").style.display="none"; return "Log hidden"; });
+cmd("showlog", "show the log panel", () => { $("log").style.display="block"; return "Log shown"; });
+cmd("title", "title <text> — change page title", a => { document.title = a.join(" ")||"Lucky Ball Drop"; return "Title set"; });
+cmd("darkmode", "extra dark background", () => { document.body.style.background="#000"; return "Extra dark 🌑"; });
+cmd("lightmode", "why", () => { document.body.style.background="#ccc"; return "Ouch my eyes ☀️"; });
+cmd("resetbg", "reset background", () => { document.body.style.background="#0d0d1a"; return "BG reset"; });
+
+function runAdmin(line) {
+  const parts = line.trim().split(/\s+/);
+  const name = (parts.shift()||"").toLowerCase();
+  if (!name) return;
+  aOut(line);
+  const c = CMDS[name];
+  if (!c) { aOut("Unknown command: "+name+". Type 'help'."); return; }
+  try { const r = c.fn(parts); if (r) aOut(r); } catch(e) { aOut("Error: "+e.message); }
+  render();
+}
+$("adminRunBtn").onclick = () => { runAdmin($("adminCmd").value); $("adminCmd").value=""; };
+$("adminCmd").addEventListener("keydown", e => { if (e.key==="Enter") { runAdmin($("adminCmd").value); $("adminCmd").value=""; } });
+function renderCmdList() {
+  $("cmdList").innerHTML = "<b style='color:#0f0'>All "+Object.keys(CMDS).length+" commands:</b><br>" +
+    Object.entries(CMDS).map(([n,c]) => `<b style="color:#fff">${n}</b> — ${c.desc}`).join("<br>");
+}
+
+// ============================= SAVE / LOAD =============================
+let resetting = false;
+function saveGame() {
+  if (resetting) return;
+  localStorage.setItem("luckyBallDrop", JSON.stringify({
+    money:S.money, totalWon:S.totalWon, totalDropped:S.totalDropped,
+    jackpots:S.jackpots, prestige:S.prestige, upgrades:S.upgrades, freeDrops:S.freeDrops
+  }));
+}
+function loadGame() {
+  try {
+    const d = JSON.parse(localStorage.getItem("luckyBallDrop"));
+    if (!d) return;
+    S.money = d.money ?? 100; S.totalWon = d.totalWon ?? 0;
+    S.totalDropped = d.totalDropped ?? 0; S.jackpots = d.jackpots ?? 0;
+    S.prestige = d.prestige ?? 0; S.freeDrops = d.freeDrops ?? 0;
+    Object.assign(S.upgrades, d.upgrades || {});
+  } catch(e) {}
+}
+$("saveBtn").onclick = () => { saveGame(); toast("💾 Saved!"); };
+$("resetBtn").onclick = () => { if (confirm("Reset EVERYTHING? (prestige too!)")) { resetting = true; clearInterval(autosaveTimer); localStorage.removeItem("luckyBallDrop"); location.reload(); } };
+const autosaveTimer = setInterval(saveGame, 15000);
+
+// ============================= MAIN LOOP =============================
+$("dropBtn").onclick = () => drop(1);
+$("drop10Btn").onclick = () => drop(10);
+let physSteps = 1;
+function loop() {
+  for (let i = 0; i < physSteps; i++) physicsStep();
+  draw();
+  miniStep();
+  requestAnimationFrame(loop);
+}
+loadGame();
+render();
+log("🎉 Welcome to Lucky Ball Drop! You start with 100 money. Good luck!");
+loop();
+</script>
+</body>
+</html>
