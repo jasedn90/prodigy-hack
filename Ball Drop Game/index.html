@@ -534,7 +534,7 @@ cmd("auto", "toggle auto dropper", () => { setAuto(!S.auto); return "Auto: "+S.a
 cmd("autospeed", "autospeed <lvl>", a => { S.upgrades.autoSpeed = Math.min(20,Number(a[0])||0); setAuto(S.auto); return "Auto speed lvl "+S.upgrades.autoSpeed; });
 cmd("save", "save game", () => { saveGame(); return "Saved"; });
 cmd("load", "load game", () => { loadGame(); return "Loaded"; });
-cmd("wipe", "wipe save + reset", () => { localStorage.removeItem("luckyBallDrop"); location.reload(); return ""; });
+cmd("wipe", "wipe save + reset", () => { resetting = true; clearInterval(autosaveTimer); localStorage.removeItem("luckyBallDrop"); location.reload(); return ""; });
 cmd("stats", "show all stats", () => JSON.stringify({money:S.money,totalWon:S.totalWon,dropped:S.totalDropped,jackpots:S.jackpots,prestige:S.prestige}, null, 1));
 cmd("setwon", "setwon <n> — set total won stat", a => { S.totalWon = Number(a[0])||0; return "OK"; });
 cmd("setdropped", "setdropped <n>", a => { S.totalDropped = Number(a[0])||0; return "OK"; });
@@ -622,7 +622,9 @@ function renderCmdList() {
 }
 
 // ============================= SAVE / LOAD =============================
+let resetting = false;
 function saveGame() {
+  if (resetting) return;
   localStorage.setItem("luckyBallDrop", JSON.stringify({
     money:S.money, totalWon:S.totalWon, totalDropped:S.totalDropped,
     jackpots:S.jackpots, prestige:S.prestige, upgrades:S.upgrades, freeDrops:S.freeDrops
@@ -639,8 +641,8 @@ function loadGame() {
   } catch(e) {}
 }
 $("saveBtn").onclick = () => { saveGame(); toast("💾 Saved!"); };
-$("resetBtn").onclick = () => { if (confirm("Reset EVERYTHING? (prestige too!)")) { localStorage.removeItem("luckyBallDrop"); location.reload(); } };
-setInterval(saveGame, 15000);
+$("resetBtn").onclick = () => { if (confirm("Reset EVERYTHING? (prestige too!)")) { resetting = true; clearInterval(autosaveTimer); localStorage.removeItem("luckyBallDrop"); location.reload(); } };
+const autosaveTimer = setInterval(saveGame, 15000);
 
 // ============================= MAIN LOOP =============================
 $("dropBtn").onclick = () => drop(1);
