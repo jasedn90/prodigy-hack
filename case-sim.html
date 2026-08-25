@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRATE KINGZ — Case Opening Simulator</title>
+<style>
+  :root{
+    --bg:#0b0e17; --panel:#131829; --panel2:#1a2138; --text:#e8ecf8; --dim:#8a93b2;
+    --common:#b0c3d9; --uncommon:#5e98d9; --rare:#4b69ff; --epic:#8847ff;
+    --legendary:#d32ce6; --mythic:#eb4b4b; --gold:#ffd700;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none;}
+  body{background:radial-gradient(1200px 600px at 50% -100px,#1c2440,var(--bg)); color:var(--text);
+       font-family:'Segoe UI',Arial,sans-serif; min-height:100vh; overflow-x:hidden;}
+  header{display:flex; align-items:center; justify-content:space-between; padding:14px 22px;
+         background:rgba(10,13,24,.8); backdrop-filter:blur(6px); position:sticky; top:0; z-index:50;
+         border-bottom:1px solid #232b4a;}
+  .logo{font-size:26px; font-weight:900; letter-spacing:2px;
+        background:linear-gradient(90deg,#ffd700,#ff8c00,#ff4b4b); -webkit-background-clip:text;
+        background-clip:text; color:transparent; text-shadow:0 0 30px rgba(255,160,0,.25);}
+  .balance{display:flex; gap:14px; align-items:center;}
+  .credits{font-size:20px; font-weight:800; color:var(--gold); background:#1d2340; padding:8px 16px;
+           border-radius:10px; border:1px solid #3a4470; min-width:150px; text-align:center;}
+  .credits.flash{animation:flash .4s;}
+  @keyframes flash{0%{transform:scale(1.15); box-shadow:0 0 20px var(--gold);}100%{transform:scale(1);}}
+  nav{display:flex; gap:8px;}
+  nav button{background:var(--panel2); color:var(--text); border:1px solid #2c3556; padding:9px 18px;
+             border-radius:9px; cursor:pointer; font-size:14px; font-weight:600; transition:.15s;}
+  nav button:hover{background:#28325a; transform:translateY(-1px);}
+  nav button.active{background:#3450c8; border-color:#5570ff;}
+  main{max-width:1150px; margin:0 auto; padding:22px;}
+  .page{display:none;}
+  .page.visible{display:block; animation:fadein .25s;}
+  @keyframes fadein{from{opacity:0; transform:translateY(8px);}to{opacity:1;}}
+
+  /* cases grid */
+  .cases-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(215px,1fr)); gap:16px;}
+  .case-card{background:linear-gradient(160deg,var(--panel2),var(--panel)); border:1px solid #2c3556;
+             border-radius:14px; padding:18px; text-align:center; cursor:pointer; transition:.18s; position:relative; overflow:hidden;}
+  .case-card:hover{transform:translateY(-4px) scale(1.02); border-color:#5570ff; box-shadow:0 10px 30px rgba(60,90,255,.25);}
+  .case-emoji{font-size:56px; filter:drop-shadow(0 6px 12px rgba(0,0,0,.5)); display:block; margin-bottom:8px;}
+  .case-name{font-weight:800; font-size:16px; margin-bottom:4px;}
+  .case-desc{color:var(--dim); font-size:12px; margin-bottom:10px; min-height:30px;}
+  .case-price{font-weight:800; color:var(--gold);}
+  .case-card .locked{position:absolute; inset:0; background:rgba(5,7,14,.78); display:flex;
+                     align-items:center; justify-content:center; font-weight:800; font-size:14px; color:#ff9b9b;}
+
+  /* spinner */
+  #spin-overlay{position:fixed; inset:0; background:rgba(4,6,12,.93); z-index:100; display:none;
+                flex-direction:column; align-items:center; justify-content:center;}
+  #spin-overlay.open{display:flex;}
+  .reel-window{width:min(1000px,94vw); height:170px; overflow:hidden; position:relative;
+               border:2px solid #33406e; border-radius:14px; background:#0d1122;}
+  .reel-window::before{content:''; position:absolute; left:50%; top:0; bottom:0; width:4px;
+                       background:var(--gold); z-index:5; transform:translateX(-50%);
+                       box-shadow:0 0 18px var(--gold);}
+  #reel{display:flex; position:absolute; top:10px; left:0; will-change:transform;}
+  .reel-item{width:150px; height:150px; margin:0 5px; flex:0 0 auto; border-radius:10px;
+             display:flex; flex-direction:column; align-items:center; justify-content:center;
+             background:#161c33; border-top:4px solid; padding:8px; text-align:center;}
+  .reel-item .gi{font-size:44px;}
+  .reel-item .gn{font-size:11px; font-weight:700; margin-top:6px; line-height:1.2;}
+  .reel-item .gs{font-size:10px; color:var(--dim);}
+  #spin-title{font-size:22px; font-weight:800; margin-bottom:18px; letter-spacing:1px;}
+  #spin-result{margin-top:22px; text-align:center; min-height:150px;}
+  .won-card{display:inline-block; padding:18px 34px; border-radius:16px; background:#141a30;
+            border:2px solid; animation:pop .45s cubic-bezier(.2,1.6,.4,1);}
+  @keyframes pop{from{transform:scale(.3); opacity:0;}to{transform:scale(1); opacity:1;}}
+  .won-card .we{font-size:64px;}
+  .won-card .wn{font-size:20px; font-weight:900; margin-top:6px;}
+  .won-card .wr{font-size:13px; font-weight:700; margin-top:2px; text-transform:uppercase; letter-spacing:2px;}
+  .won-card .wv{color:var(--gold); font-weight:800; margin-top:6px;}
+  .spin-btns{margin-top:16px; display:flex; gap:12px; justify-content:center;}
+  .btn{background:#3450c8; color:#fff; border:none; padding:12px 26px; border-radius:10px;
+       font-size:15px; font-weight:800; cursor:pointer; transition:.15s;}
+  .btn:hover{background:#4661e0; transform:translateY(-1px);}
+  .btn.gray{background:#2a3250;}
+  .btn.green{background:#1e9e58;}
+  .btn.green:hover{background:#24b866;}
+  .btn:disabled{opacity:.45; cursor:not-allowed; transform:none;}
+
+  /* inventory */
+  .inv-toolbar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;}
+  .inv-toolbar input,.inv-toolbar select{background:var(--panel2); border:1px solid #2c3556; color:var(--text);
+        padding:9px 12px; border-radius:9px; font-size:14px;}
+  .inv-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px;}
+  .inv-item{background:var(--panel2); border-radius:12px; border-top:4px solid; padding:12px;
+            text-align:center; transition:.15s; position:relative;}
+  .inv-item:hover{transform:translateY(-3px);}
+  .inv-item .ie{font-size:38px;}
+  .inv-item .in{font-size:12px; font-weight:700; margin-top:6px; line-height:1.25; min-height:30px;}
+  .inv-item .iw{font-size:10px; color:var(--dim);}
+  .inv-item .iv{color:var(--gold); font-weight:800; font-size:13px; margin:6px 0;}
+  .inv-item .st{position:absolute; top:6px; left:8px; font-size:10px; font-weight:900; color:#ff7a00;}
+  .sellbtn{background:#1e9e58; border:none; color:#fff; padding:6px 14px; border-radius:8px;
+           font-size:12px; font-weight:700; cursor:pointer;}
+  .sellbtn:hover{background:#24b866;}
+  .empty{color:var(--dim); text-align:center; padding:60px 0; font-size:16px;}
+
+  /* clicker */
+  .clicker-wrap{text-align:center; padding:30px 0;}
+  #click-target{font-size:110px; cursor:pointer; display:inline-block; transition:transform .08s;
+                filter:drop-shadow(0 8px 20px rgba(255,200,0,.35));}
+  #click-target:active{transform:scale(.86);}
+  .upgrades{display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; margin-top:26px;}
+  .upg{background:var(--panel2); border:1px solid #2c3556; border-radius:12px; padding:16px; text-align:left;}
+  .upg h4{font-size:15px;}
+  .upg p{color:var(--dim); font-size:12px; margin:6px 0 10px;}
+
+  /* index / stats */
+  .stat-row{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:20px;}
+  .stat-box{background:var(--panel2); border-radius:12px; padding:16px; text-align:center; border:1px solid #2c3556;}
+  .stat-box .sv{font-size:22px; font-weight:900; color:var(--gold);}
+  .stat-box .sl{font-size:12px; color:var(--dim); margin-top:4px;}
+  .rarity-bar{display:flex; height:14px; border-radius:8px; overflow:hidden; margin-bottom:20px;}
+  table.index{width:100%; border-collapse:collapse; font-size:13px;}
+  table.index th,table.index td{padding:8px 10px; text-align:left; border-bottom:1px solid #222b4d;}
+  table.index th{color:var(--dim); font-size:11px; text-transform:uppercase;}
+
+  /* toasts + confetti */
+  #toasts{position:fixed; right:18px; bottom:18px; z-index:200; display:flex; flex-direction:column; gap:8px;}
+  .toast{background:#182040; border-left:4px solid var(--gold); padding:12px 18px; border-radius:9px;
+         font-size:14px; font-weight:600; animation:slidein .3s, fadeout .5s 3.4s forwards; box-shadow:0 6px 20px rgba(0,0,0,.5);}
+  @keyframes slidein{from{transform:translateX(120%);}to{transform:translateX(0);}}
+  @keyframes fadeout{to{opacity:0; transform:translateY(10px);}}
+  .confetti{position:fixed; top:-20px; z-index:150; pointer-events:none; animation:fall linear forwards;}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg);}}
+  .r-common{color:var(--common); border-color:var(--common);}
+  .r-uncommon{color:var(--uncommon); border-color:var(--uncommon);}
+  .r-rare{color:var(--rare); border-color:var(--rare);}
+  .r-epic{color:var(--epic); border-color:var(--epic);}
+  .r-legendary{color:var(--legendary); border-color:var(--legendary);}
+  .r-mythic{color:var(--mythic); border-color:var(--mythic);}
+  .r-gold{color:var(--gold); border-color:var(--gold);}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🎰 CRATE KINGZ</div>
+  <nav>
+    <button data-page="cases" class="active">📦 Cases</button>
+    <button data-page="inventory">🎒 Inventory</button>
+    <button data-page="clicker">💰 Earn</button>
+    <button data-page="index">📖 Gun Index</button>
+  </nav>
+  <div class="balance"><div class="credits" id="credits">0 ⛃</div></div>
+</header>
+
+<main>
+  <section id="page-cases" class="page visible">
+    <h2 style="margin-bottom:14px">Pick a crate & test your luck</h2>
+    <div class="cases-grid" id="cases-grid"></div>
+  </section>
+
+  <section id="page-inventory" class="page">
+    <div class="inv-toolbar">
+      <h2 style="margin-right:auto">Your Arsenal (<span id="inv-count">0</span>)</h2>
+      <input id="inv-search" placeholder="🔍 search skins...">
+      <select id="inv-sort">
+        <option value="value">Sort: Value ↓</option>
+        <option value="rarity">Sort: Rarity</option>
+        <option value="newest">Sort: Newest</option>
+        <option value="name">Sort: Name</option>
+      </select>
+      <button class="btn green" id="sell-dupes">Sell Duplicates</button>
+      <button class="btn gray" id="sell-all">Sell ALL</button>
+    </div>
+    <div class="inv-grid" id="inv-grid"></div>
+    <div class="empty" id="inv-empty">No guns yet... go crack some crates! 📦</div>
+  </section>
+
+  <section id="page-clicker" class="page">
+    <div class="clicker-wrap">
+      <h2>Money Printer 🖨️</h2>
+      <p style="color:var(--dim); margin:8px 0 20px">Click the coin. Buy upgrades. Get rich. Open crates.</p>
+      <span id="click-target">🪙</span>
+      <p style="margin-top:12px; font-size:15px">+<span id="cpc">1</span> per click &nbsp;•&nbsp; +<span id="cps">0</span>/sec</p>
+      <div class="upgrades" id="upgrades"></div>
+    </div>
+  </section>
+
+  <section id="page-index" class="page">
+    <h2 style="margin-bottom:14px">Gun Index — 1000 skins to discover</h2>
+    <div class="stat-row">
+      <div class="stat-box"><div class="sv" id="st-opened">0</div><div class="sl">Cases Opened</div></div>
+      <div class="stat-box"><div class="sv" id="st-found">0 / 1000</div><div class="sl">Skins Discovered</div></div>
+      <div class="stat-box"><div class="sv" id="st-best">—</div><div class="sl">Best Pull</div></div>
+      <div class="stat-box"><div class="sv" id="st-earned">0</div><div class="sl">Total Credits Earned</div></div>
+    </div>
+    <div class="rarity-bar" id="rarity-bar"></div>
+    <div class="inv-toolbar">
+      <input id="idx-search" placeholder="🔍 search all 1000 guns...">
+      <select id="idx-filter">
+        <option value="all">All rarities</option><option value="common">Common</option>
+        <option value="uncommon">Uncommon</option><option value="rare">Rare</option>
+        <option value="epic">Epic</option><option value="legendary">Legendary</option>
+        <option value="mythic">Mythic</option>
+      </select>
+      <label style="color:var(--dim); font-size:13px"><input type="checkbox" id="idx-owned"> owned only</label>
+    </div>
+    <table class="index"><thead><tr><th>#</th><th>Gun</th><th>Rarity</th><th>Base Value</th><th>Found</th></tr></thead>
+      <tbody id="idx-body"></tbody></table>
+    <p style="color:var(--dim); font-size:12px; margin-top:10px" id="idx-more"></p>
+  </section>
+</main>
+
+<div id="spin-overlay">
+  <div id="spin-title">Opening crate...</div>
+  <div class="reel-window"><div id="reel"></div></div>
+  <div id="spin-result"></div>
+  <div class="spin-btns">
+    <button class="btn" id="spin-again">Open Again</button>
+    <button class="btn gray" id="spin-close">Close</button>
+  </div>
+</div>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   CRATE KINGZ — 1000 procedurally generated gun skins
+   ============================================================ */
+
+const RARITIES = [
+  {id:'common',    name:'Common',    color:'var(--common)',    hex:'#b0c3d9', weight:5000, mult:1},
+  {id:'uncommon',  name:'Uncommon',  color:'var(--uncommon)',  hex:'#5e98d9', weight:2800, mult:3},
+  {id:'rare',      name:'Rare',      color:'var(--rare)',      hex:'#4b69ff', weight:1400, mult:9},
+  {id:'epic',      name:'Epic',      color:'var(--epic)',      hex:'#8847ff', weight:560,  mult:28},
+  {id:'legendary', name:'Legendary', color:'var(--legendary)', hex:'#d32ce6', weight:200,  mult:90},
+  {id:'mythic',    name:'MYTHIC',    color:'var(--mythic)',    hex:'#eb4b4b', weight:40,   mult:400},
+];
+
+const GUN_BASES = [
+  ['Viper Pistol','🔫'],['Scout Rifle','🎯'],['Hurricane SMG','🌀'],['Judge Shotgun','💥'],
+  ['Phantom AR','👻'],['Warlord LMG','🛡️'],['Widow Sniper','🕷️'],['Cobra Revolver','🐍'],
+  ['Tempest Carbine','⛈️'],['Reaper DMR','💀'],['Falcon Burst','🦅'],['Titan Cannon','🗿'],
+  ['Nova Blaster','🌟'],['Specter SMG','🌫️'],['Bulldog Pump','🐶'],['Kraken Launcher','🐙'],
+  ['Raptor Rifle','🦖'],['Ghost Machine','👤'],['Inferno Auto','🔥'],['Glacier Bolt','🧊'],
+  ['Vortex Mini','🌪️'],['Sentinel Mk2','🤖'],['Banshee Repeater','😱'],['Mamba Tactical','🐍'],
+  ['Thunder Slug','⚡'],
+];
+
+const SKIN_PREFIX = ['Dragon','Neon','Toxic','Golden','Frozen','Shadow','Crimson','Galaxy','Cyber','Royal',
+  'Volcanic','Arctic','Midnight','Radioactive','Diamond','Phantom','Blood','Electric','Cosmic','Savage',
+  'Turbo','Mystic','Doom','Hyper','Lucky','Rusty','Chrome','Void','Solar','Pixel',
+  'Candy','Camo','Storm','Jungle','Lava','Ocean','Bone','Ghostly','Plasma','Ancient'];
+const SKIN_SUFFIX = ['Fang','Strike','Core','Edge','Fury','Pulse','Havoc','Reign','Venom','Blitz',
+  'Surge','Wrath','Omen','Drift','Nitro','Karma','Flux','Rush','Zero','Prime',
+  'Apex','Bane','Cinder','Dusk','Ember'];
+
+// deterministic PRNG so all 1000 guns are identical every load
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+const rng = mulberry32(1337);
+
+const GUNS = [];
+(function buildGuns(){
+  const combos = [];
+  for(const p of SKIN_PREFIX) for(const s of SKIN_SUFFIX) combos.push(p+' '+s);
+  // shuffle deterministically
+  for(let i=combos.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[combos[i],combos[j]]=[combos[j],combos[i]];}
+  for(let i=0;i<1000;i++){
+    const base = GUN_BASES[i%GUN_BASES.length];
+    const skin = combos[i];
+    // rarity distribution across the pool: ~40% common ... 2% mythic
+    const roll = rng();
+    let r;
+    if(roll<0.40) r=0; else if(roll<0.65) r=1; else if(roll<0.83) r=2;
+    else if(roll<0.93) r=3; else if(roll<0.98) r=4; else r=5;
+    const jitter = 0.7+rng()*0.9;
+    GUNS.push({
+      id:i, name:`${base[0]} | ${skin}`, emoji:base[1], rarity:r,
+      value: Math.max(2, Math.round(8*RARITIES[r].mult*jitter)),
+    });
+  }
+})();
+
+const WEARS = [
+  {name:'Factory New', mult:1.5, w:8},{name:'Minimal Wear', mult:1.2, w:18},
+  {name:'Field-Tested', mult:1.0, w:38},{name:'Well-Worn', mult:0.8, w:22},
+  {name:'Battle-Scarred', mult:0.6, w:14},
+];
+
+const CASES = [
+  {id:'starter', name:'Starter Crate', emoji:'📦', price:50,
+   desc:'Cheap and cheerful. Mostly commons, but you never know...', luck:1.0, unlock:0},
+  {id:'street', name:'Street Crate', emoji:'🧰', price:200,
+   desc:'Better odds for blue & purple pulls.', luck:1.6, unlock:0},
+  {id:'military', name:'Military Crate', emoji:'🎖️', price:750,
+   desc:'Serious hardware. Epic+ chances boosted hard.', luck:2.6, unlock:10},
+  {id:'dragon', name:'Dragon Crate', emoji:'🐉', price:2500,
+   desc:'Legendary hunting grounds. Feel the heat.', luck:4.5, unlock:30},
+  {id:'celestial', name:'Celestial Crate', emoji:'🌌', price:9000,
+   desc:'Mythic odds like nowhere else. For true degenerates.', luck:8.0, unlock:75},
+  {id:'omega', name:'OMEGA Crate', emoji:'☢️', price:30000,
+   desc:'The endgame. Guaranteed Epic or better.', luck:14.0, unlock:150, minRarity:3},
+];
+
+const UPGRADES = [
+  {id:'grip',  name:'Better Grip',      desc:'+1 credit per click',      base:25,    growth:1.6, cpc:1, cps:0},
+  {id:'glove', name:'Golden Gloves',    desc:'+5 credits per click',     base:400,   growth:1.7, cpc:5, cps:0},
+  {id:'bot',   name:'Farming Bot',      desc:'+2 credits per second',    base:150,   growth:1.55,cpc:0, cps:2},
+  {id:'rig',   name:'Mining Rig',       desc:'+12 credits per second',   base:1200,  growth:1.6, cpc:0, cps:12},
+  {id:'bank',  name:'Offshore Bank',    desc:'+60 credits per second',   base:8000,  growth:1.65,cpc:0, cps:60},
+  {id:'laser', name:'Laser Pointer',    desc:'+25 credits per click',    base:5000,  growth:1.7, cpc:25,cps:0},
+  {id:'ai',    name:'Trading AI',       desc:'+300 credits per second',  base:60000, growth:1.7, cpc:0, cps:300},
+];
+
+/* ---------------- state ---------------- */
+const DEFAULT = {credits:500, inv:[], opened:0, earned:500, found:{}, best:null,
+                 upg:{}, nextUid:1};
+let S = load();
+function load(){
+  try{
+    const raw = localStorage.getItem('crateKingzSave');
+    if(raw){ const s = JSON.parse(raw); return Object.assign({}, DEFAULT, s); }
+  }catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT));
+}
+function save(){ localStorage.setItem('crateKingzSave', JSON.stringify(S)); }
+setInterval(save, 4000);
+
+/* ---------------- helpers ---------------- */
+const $ = s=>document.querySelector(s);
+const fmt = n=>{
+  if(n>=1e9) return (n/1e9).toFixed(2)+'B';
+  if(n>=1e6) return (n/1e6).toFixed(2)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(1)+'K';
+  return Math.floor(n).toString();
+};
+function toast(msg, color){
+  const t = document.createElement('div');
+  t.className='toast'; t.textContent=msg;
+  if(color) t.style.borderLeftColor=color;
+  $('#toasts').appendChild(t);
+  setTimeout(()=>t.remove(), 4200);
+}
+function addCredits(n){
+  S.credits += n; if(n>0) S.earned += n;
+  renderCredits(true);
+}
+function renderCredits(flash){
+  const el = $('#credits');
+  el.textContent = fmt(S.credits)+' ⛃';
+  if(flash){ el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+function confettiBurst(n, hex){
+  for(let i=0;i<n;i++){
+    const c=document.createElement('div');
+    c.className='confetti';
+    c.style.left=Math.random()*100+'vw';
+    c.style.width=c.style.height=(6+Math.random()*8)+'px';
+    c.style.background=hex||['#ffd700','#ff4b4b','#4b69ff','#d32ce6','#24b866'][i%5];
+    c.style.animationDuration=(1.6+Math.random()*1.6)+'s';
+    c.style.borderRadius=Math.random()>.5?'50%':'2px';
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),3500);
+  }
+}
+/* tiny synth sounds */
+let AC=null;
+function beep(freq,dur,type,vol){
+  try{
+    AC = AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type||'square'; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.06, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime+dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+
+/* ---------------- gun rolling ---------------- */
+function rollGun(caseDef){
+  // luck multiplies weights of higher tiers
+  const minR = caseDef.minRarity||0;
+  const weights = RARITIES.map((r,i)=>{
+    if(i<minR) return 0;
+    return r.weight * Math.pow(caseDef.luck, i*0.55);
+  });
+  const total = weights.reduce((a,b)=>a+b,0);
+  let pick = Math.random()*total, ri=0;
+  for(let i=0;i<weights.length;i++){ pick-=weights[i]; if(pick<=0){ri=i;break;} }
+  const pool = GUNS.filter(g=>g.rarity===ri);
+  const gun = pool[Math.floor(Math.random()*pool.length)];
+  // wear
+  let wpick = Math.random()*100, wi=0, acc=0;
+  for(let i=0;i<WEARS.length;i++){ acc+=WEARS[i].w; if(wpick<=acc){wi=i;break;} }
+  const statTrak = Math.random()<0.08;
+  const value = Math.max(1, Math.round(gun.value * WEARS[wi].mult * (statTrak?2.2:1)));
+  return {uid:S.nextUid++, gunId:gun.id, wear:wi, statTrak, value, ts:Date.now()};
+}
+function gunOf(item){ return GUNS[item.gunId]; }
+function rarityOf(item){ return RARITIES[gunOf(item).rarity]; }
+
+/* ---------------- pages ---------------- */
+document.querySelectorAll('nav button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('visible'));
+    $('#page-'+b.dataset.page).classList.add('visible');
+    if(b.dataset.page==='inventory') renderInv();
+    if(b.dataset.page==='index') renderIndex();
+    if(b.dataset.page==='cases') renderCases();
+  };
+});
+
+/* ---------------- cases page ---------------- */
+function renderCases(){
+  const grid = $('#cases-grid'); grid.innerHTML='';
+  for(const c of CASES){
+    const locked = S.opened < c.unlock;
+    const card = document.createElement('div');
+    card.className='case-card';
+    card.innerHTML = `<span class="case-emoji">${c.emoji}</span>
+      <div class="case-name">${c.name}</div>
+      <div class="case-desc">${c.desc}</div>
+      <div class="case-price">${fmt(c.price)} ⛃</div>
+      ${locked?`<div class="locked">🔒 Open ${c.unlock} cases to unlock<br>&nbsp;(${S.opened}/${c.unlock})</div>`:''}`;
+    if(!locked) card.onclick=()=>openCase(c);
+    grid.appendChild(card);
+  }
+}
+
+/* ---------------- spinning ---------------- */
+let currentCase=null, spinning=false;
+function openCase(c){
+  if(spinning) return;
+  if(S.credits < c.price){ toast(`Not enough credits! Need ${fmt(c.price)} ⛃ — go earn 💰`,'#ff4b4b'); beep(140,.25,'sawtooth'); return; }
+  currentCase=c;
+  addCredits(-c.price);
+  $('#spin-overlay').classList.add('open');
+  $('#spin-title').textContent = `${c.emoji} ${c.name}`;
+  $('#spin-result').innerHTML='';
+  $('#spin-again').disabled=true; $('#spin-close').disabled=true;
+  runSpin(c);
+}
+function runSpin(c){
+  spinning=true;
+  const won = rollGun(c);
+  const reel = $('#reel');
+  reel.innerHTML='';
+  const N=60, WIN=52;
+  const items=[];
+  for(let i=0;i<N;i++){
+    items.push(i===WIN ? won : rollGun(c));
+  }
+  // don't let filler spins consume uids permanently beyond the won one — acceptable, uids just increment
+  for(const it of items){
+    const g=gunOf(it), r=rarityOf(it);
+    const el=document.createElement('div');
+    el.className='reel-item';
+    el.style.borderTopColor=r.hex;
+    el.innerHTML=`<div class="gi">${g.emoji}</div><div class="gn" style="color:${r.hex}">${g.name}</div>
+                  <div class="gs">${WEARS[it.wear].name}${it.statTrak?' • ST™':''}</div>`;
+    reel.appendChild(el);
+  }
+  const itemW=160; // 150 + margins
+  const windowW = $('.reel-window').clientWidth;
+  const jitterPx = (Math.random()*0.6-0.3)*itemW;
+  const target = WIN*itemW + itemW/2 - windowW/2 + jitterPx;
+  reel.style.transition='none';
+  reel.style.transform='translateX(0px)';
+  void reel.offsetWidth;
+  const dur = 5200 + Math.random()*800;
+  reel.style.transition=`transform ${dur}ms cubic-bezier(.12,.65,.08,1)`;
+  reel.style.transform=`translateX(${-target}px)`;
+  // tick sounds
+  let ticks=0;
+  const tickTimer=setInterval(()=>{
+    ticks++;
+    beep(600+Math.random()*200, .03, 'square', .03);
+    if(ticks>40) clearInterval(tickTimer);
+  }, 90);
+  setTimeout(()=>{
+    clearInterval(tickTimer);
+    finishSpin(won);
+  }, dur+250);
+}
+function finishSpin(won){
+  spinning=false;
+  const g=gunOf(won), r=rarityOf(won);
+  S.inv.push(won);
+  S.opened++;
+  if(!S.found[g.id]) S.found[g.id]=0;
+  S.found[g.id]++;
+  if(!S.best || won.value > S.best.value) S.best={name:g.name, value:won.value};
+  save();
+  $('#spin-result').innerHTML =
+    `<div class="won-card" style="border-color:${r.hex}">
+       <div class="we">${g.emoji}</div>
+       <div class="wn" style="color:${r.hex}">${won.statTrak?'StatTrak™ ':''}${g.name}</div>
+       <div class="wr" style="color:${r.hex}">${r.name} • ${WEARS[won.wear].name}</div>
+       <div class="wv">worth ${fmt(won.value)} ⛃</div>
+     </div>`;
+  $('#spin-again').disabled=false; $('#spin-close').disabled=false;
+  if(g.rarity>=5){ confettiBurst(160,'#eb4b4b'); beep(880,.5,'triangle',.1); beep(1320,.7,'triangle',.08);
+    toast(`🚨 MYTHIC PULL!! ${g.name} 🚨`, r.hex); }
+  else if(g.rarity>=4){ confettiBurst(90,'#d32ce6'); beep(760,.4,'triangle',.09);
+    toast(`🔥 LEGENDARY! ${g.name}`, r.hex); }
+  else if(g.rarity>=3){ confettiBurst(40,'#8847ff'); beep(620,.3,'triangle',.08); }
+  else beep(420,.15,'sine',.05);
+  renderCases(); // unlock progress may change
+}
+$('#spin-again').onclick=()=>{ if(currentCase) {
+  if(S.credits<currentCase.price){ toast(`Not enough credits for another ${currentCase.name}!`,'#ff4b4b'); return;}
+  addCredits(-currentCase.price);
+  $('#spin-result').innerHTML=''; $('#spin-again').disabled=true; $('#spin-close').disabled=true;
+  runSpin(currentCase);
+}};
+$('#spin-close').onclick=()=>{ $('#spin-overlay').classList.remove('open'); };
+
+/* ---------------- inventory ---------------- */
+function renderInv(){
+  const grid=$('#inv-grid'); grid.innerHTML='';
+  const q=$('#inv-search').value.toLowerCase();
+  const sort=$('#inv-sort').value;
+  let list=[...S.inv];
+  if(q) list=list.filter(it=>gunOf(it).name.toLowerCase().includes(q));
+  if(sort==='value') list.sort((a,b)=>b.value-a.value);
+  if(sort==='rarity') list.sort((a,b)=>gunOf(b).rarity-gunOf(a).rarity || b.value-a.value);
+  if(sort==='newest') list.sort((a,b)=>b.ts-a.ts);
+  if(sort==='name') list.sort((a,b)=>gunOf(a).name.localeCompare(gunOf(b).name));
+  $('#inv-count').textContent=S.inv.length;
+  $('#inv-empty').style.display = S.inv.length? 'none':'block';
+  for(const it of list){
+    const g=gunOf(it), r=rarityOf(it);
+    const el=document.createElement('div');
+    el.className='inv-item';
+    el.style.borderTopColor=r.hex;
+    el.innerHTML=`${it.statTrak?'<span class="st">ST™</span>':''}
+      <div class="ie">${g.emoji}</div>
+      <div class="in" style="color:${r.hex}">${g.name}</div>
+      <div class="iw">${r.name} • ${WEARS[it.wear].name}</div>
+      <div class="iv">${fmt(it.value)} ⛃</div>
+      <button class="sellbtn">Sell</button>`;
+    el.querySelector('.sellbtn').onclick=()=>{
+      S.inv = S.inv.filter(x=>x.uid!==it.uid);
+      addCredits(it.value);
+      beep(520,.12,'sine',.06);
+      toast(`Sold ${g.name} for ${fmt(it.value)} ⛃`);
+      renderInv(); save();
+    };
+    grid.appendChild(el);
+  }
+}
+$('#inv-search').oninput=renderInv;
+$('#inv-sort').onchange=renderInv;
+$('#sell-all').onclick=()=>{
+  if(!S.inv.length) return;
+  if(!confirm(`Sell ALL ${S.inv.length} guns?`)) return;
+  const total=S.inv.reduce((a,b)=>a+b.value,0);
+  S.inv=[]; addCredits(total);
+  toast(`Sold everything for ${fmt(total)} ⛃ 💸`);
+  renderInv(); save();
+};
+$('#sell-dupes').onclick=()=>{
+  const seen={}; const keep=[]; let total=0, sold=0;
+  const sorted=[...S.inv].sort((a,b)=>b.value-a.value);
+  for(const it of sorted){
+    if(seen[it.gunId]){ total+=it.value; sold++; }
+    else { seen[it.gunId]=1; keep.push(it); }
+  }
+  if(!sold){ toast('No duplicates to sell!'); return; }
+  S.inv=keep; addCredits(total);
+  toast(`Sold ${sold} dupes for ${fmt(total)} ⛃`);
+  renderInv(); save();
+};
+
+/* ---------------- clicker ---------------- */
+function upgCount(id){ return S.upg[id]||0; }
+function upgCost(u){ return Math.round(u.base*Math.pow(u.growth, upgCount(u.id))); }
+function cpcTotal(){ return 1 + UPGRADES.reduce((a,u)=>a+u.cpc*upgCount(u.id),0); }
+function cpsTotal(){ return UPGRADES.reduce((a,u)=>a+u.cps*upgCount(u.id),0); }
+function renderUpgrades(){
+  const wrap=$('#upgrades'); wrap.innerHTML='';
+  for(const u of UPGRADES){
+    const cost=upgCost(u);
+    const el=document.createElement('div');
+    el.className='upg';
+    el.innerHTML=`<h4>${u.name} <span style="color:var(--dim)">×${upgCount(u.id)}</span></h4>
+      <p>${u.desc}</p>
+      <button class="btn ${S.credits>=cost?'green':'gray'}" ${S.credits>=cost?'':'disabled'}>Buy — ${fmt(cost)} ⛃</button>`;
+    el.querySelector('button').onclick=()=>{
+      if(S.credits<cost) return;
+      addCredits(-cost);
+      S.upg[u.id]=upgCount(u.id)+1;
+      beep(700,.1,'sine',.06);
+      renderUpgrades(); renderClickerStats(); save();
+    };
+    wrap.appendChild(el);
+  }
+}
+function renderClickerStats(){
+  $('#cpc').textContent=fmt(cpcTotal());
+  $('#cps').textContent=fmt(cpsTotal());
+}
+$('#click-target').onclick=e=>{
+  const amt=cpcTotal();
+  addCredits(amt);
+  beep(300+Math.random()*250,.05,'sine',.04);
+  const f=document.createElement('div');
+  f.textContent='+'+fmt(amt);
+  f.style.cssText=`position:fixed; left:${e.clientX}px; top:${e.clientY-10}px; color:var(--gold);
+    font-weight:900; pointer-events:none; z-index:300; transition:all .8s ease-out;`;
+  document.body.appendChild(f);
+  requestAnimationFrame(()=>{ f.style.transform='translateY(-60px)'; f.style.opacity='0'; });
+  setTimeout(()=>f.remove(),850);
+  renderUpgrades();
+};
+setInterval(()=>{
+  const c=cpsTotal();
+  if(c>0){ addCredits(c); renderUpgrades(); }
+}, 1000);
+
+/* ---------------- index page ---------------- */
+function renderIndex(){
+  $('#st-opened').textContent=fmt(S.opened);
+  $('#st-found').textContent=Object.keys(S.found).length+' / 1000';
+  $('#st-best').textContent=S.best? S.best.name.split(' | ')[1]+' ('+fmt(S.best.value)+'⛃)':'—';
+  $('#st-earned').textContent=fmt(S.earned);
+  // rarity bar
+  const bar=$('#rarity-bar'); bar.innerHTML='';
+  for(const r of RARITIES){
+    const count=GUNS.filter(g=>RARITIES[g.rarity]===r).length;
+    const seg=document.createElement('div');
+    seg.style.cssText=`flex:${count}; background:${r.hex};`;
+    seg.title=`${r.name}: ${count} guns`;
+    bar.appendChild(seg);
+  }
+  renderIndexTable();
+}
+function renderIndexTable(){
+  const q=$('#idx-search').value.toLowerCase();
+  const f=$('#idx-filter').value;
+  const ownedOnly=$('#idx-owned').checked;
+  const body=$('#idx-body'); body.innerHTML='';
+  let list=GUNS;
+  if(q) list=list.filter(g=>g.name.toLowerCase().includes(q));
+  if(f!=='all') list=list.filter(g=>RARITIES[g.rarity].id===f);
+  if(ownedOnly) list=list.filter(g=>S.found[g.id]);
+  const MAX=200;
+  list.slice(0,MAX).forEach(g=>{
+    const r=RARITIES[g.rarity];
+    const tr=document.createElement('tr');
+    const found=S.found[g.id];
+    tr.innerHTML=`<td style="color:var(--dim)">#${g.id+1}</td>
+      <td>${g.emoji} <span style="color:${found?r.hex:'var(--dim)'}">${found?g.name:'??? ??? | ??? (undiscovered)'}</span></td>
+      <td style="color:${r.hex}; font-weight:700">${r.name}</td>
+      <td style="color:var(--gold)">${found?fmt(g.value)+' ⛃':'???'}</td>
+      <td>${found?'✔ ×'+found:'—'}</td>`;
+    body.appendChild(tr);
+  });
+  $('#idx-more').textContent = list.length>MAX ? `Showing 200 of ${list.length} — refine your search to see more.` : `${list.length} guns shown.`;
+}
+$('#idx-search').oninput=renderIndexTable;
+$('#idx-filter').onchange=renderIndexTable;
+$('#idx-owned').onchange=renderIndexTable;
+
+/* ---------------- boot ---------------- */
+renderCredits(false);
+renderCases();
+renderUpgrades();
+renderClickerStats();
+toast('Welcome to CRATE KINGZ! You start with 500 ⛃ — go crack a crate 📦','#ffd700');
+window.addEventListener('beforeunload', save);
+</script>
+</body>
+</html>
