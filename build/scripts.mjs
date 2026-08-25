@@ -1,0 +1,21 @@
+/** Maps every source script to the file users copy out of the repository. */
+export const scripts = [
+  { source: "src/battle/damage-hack.js", output: "Battle/Damage Hack.js" },
+  { source: "src/battle/fill-energy.js", output: "Battle/Fill Energy.js" },
+  { source: "src/battle/invincibility-hack.js", output: "Battle/invincibilityHack.js" },
+  { source: "src/player/edit-level.js", output: "Player/Edit Level.js" },
+  { source: "src/player/free-membership.js", output: "Player/Free Membership.js" },
+  { source: "src/player/get-gold.js", output: "Player/Get Gold.js" },
+  { source: "src/player/morph-forever.js", output: "Player/Morph Forever.js" },
+  { source: "src/player/reset-account.js", output: "Player/Reset Account.js" },
+  { source: "src/player/set-grade.js", output: "Player/Set Grade.js" },
+  { source: "src/player/set-health.js", output: "Player/Set Health.js" },
+  { source: "src/player/set-tower.js", output: "Player/Set Tower.js" },
+  { source: "src/player/skip-tutorial.js", output: "Player/Skip Tutorial.js" },
+  { source: "src/player/spam-effects-on-people.js", output: "Player/Spam Effects On People.js" },
+  { source: "src/player/unlimited-spins.js", output: "Player/Unlimited Spins.js" },
+  { source: "src/player/unlock-items.js", output: "Player/Unlock Items.js" },
+  { source: "src/player/unlock-pets.js", output: "Player/Unlock Pets.js" },
+  { source: "src/player/walk-anywhere.js", output: "Player/WalkAnywhere.js" },
+  { source: "src/player/walk-speed.js", output: "Player/WalkSpeed.js" },
+];
